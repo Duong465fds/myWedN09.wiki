@@ -144,7 +144,7 @@ class Patient(db.Model):
     # Chuỗi đại diện cho đối tượng (dùng khi in ra hoặc debug)
     def __repr__(self):
         return f"<Patient {self.name}>"
-
+...
 
 ## User Story 14:
 ## RESTful API là gì?
