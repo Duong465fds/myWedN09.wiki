@@ -99,6 +99,53 @@ Những điểm chính đã đề cập:
 - Framework: Công cụ như Laravel giúp phát triển PHP hiệu quả hơn với các tính năng như routing, middleware và ORM (Eloquent).
 
 Kết quả đánh giá: User story đã hoàn thành thành công. Vai trò của PHP trong phát triển web đã được hiểu rõ, bao gồm khả năng tạo trang động, tương tác database và quản lý session.
+
+# User Story 8: Model (Database)
+
+## Mục tiêu
+Trong thiết kế phần mềm, **Model** là cấu trúc dữ liệu đại diện cho thông tin mà ứng dụng làm việc cùng. Model là “bản thiết kế” của các thực thể dữ liệu trong hệ thống, thường ánh xạ (mapping) tới các bảng trong cơ sở dữ liệu quan hệ (Relational Database).  
+Model chịu trách nhiệm quản lý logic nghiệp vụ (business logic) và xác thực dữ liệu (data validation) liên quan đến thực thể đó.
+
+## Ví dụ trong hệ thống quản lý sức khỏe
+Một **Patient Model** đại diện cho thông tin của bệnh nhân, bao gồm các thuộc tính như:
+- `patient_id`: Mã định danh bệnh nhân (khóa chính)
+- `name`: Họ tên bệnh nhân
+- `birth_date`: Ngày sinh
+- `medical_history`: Tiền sử bệnh lý
+- `created_at`: Thời điểm tạo bản ghi
+
+---
+
+## Mã nguồn: Patient Model
+
+```python
+from flask_sqlalchemy import SQLAlchemy
+from datetime import datetime
+
+# Khởi tạo đối tượng SQLAlchemy
+db = SQLAlchemy()
+
+class Patient(db.Model):
+    __tablename__ = 'patients'  # Tên bảng trong cơ sở dữ liệu
+
+    # Các cột trong bảng 'patients'
+    patient_id = db.Column(db.Integer, primary_key=True)  
+    name = db.Column(db.String(100), nullable=False)       
+    birth_date = db.Column(db.Date, nullable=False)       
+    medical_history = db.Column(db.Text, nullable=True)   
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)  
+
+    # Hàm khởi tạo (Constructor)
+    def __init__(self, name, birth_date, medical_history=None):
+        self.name = name
+        self.birth_date = birth_date
+        self.medical_history = medical_history
+
+    # Chuỗi đại diện cho đối tượng (dùng khi in ra hoặc debug)
+    def __repr__(self):
+        return f"<Patient {self.name}>"
+
+
 ## User Story 14:
 ## RESTful API là gì?
 
@@ -113,11 +160,11 @@ Kết quả đánh giá: User story đã hoàn thành thành công. Vai trò c�
 
 ### Ví dụ về các endpoint RESTful:
 ```
-GET    /users         // Lấy danh sách người dùng
-GET    /users/1       // Lấy thông tin người dùng có id=1
-POST   /users         // Tạo người dùng mới
-PUT    /users/1       // Cập nhật thông tin người dùng id=1
-DELETE /users/1       // Xóa người dùng id=1
+GET    /users        
+GET    /users/1      
+POST   /users         
+PUT    /users/1      
+DELETE /users/1      
 ```
 
 RESTful API giúp việc phát triển web, mobile, microservice trở nên dễ dàng, linh hoạt và chuẩn hóa hơn!
