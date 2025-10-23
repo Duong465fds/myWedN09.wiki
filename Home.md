@@ -360,7 +360,8 @@ public function delete(User $user, Item $item) {
 
 ---
 
-## 🧾 Giao diện Blade đơn giản
+## User Story 10:
+## Giao diện Blade đơn giản
 
 * `resources/views/items/index.blade.php` (hiển thị danh sách và tìm kiếm)
 
@@ -405,7 +406,8 @@ public function delete(User $user, Item $item) {
 
 ---
 
-## 🧑‍💻 Bộ điều khiển Quản trị viên (AdminController)
+## User Story 11:
+## Bộ điều khiển Quản trị viên (AdminController)
 
 ```php
 namespace App\Http\Controllers;
