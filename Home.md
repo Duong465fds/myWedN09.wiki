@@ -101,26 +101,9 @@ Những điểm chính đã đề cập:
 Kết quả đánh giá: User story đã hoàn thành thành công. Vai trò của PHP trong phát triển web đã được hiểu rõ, bao gồm khả năng tạo trang động, tương tác database và quản lý session.
 
 ## User Story 5:
-# Câu chuyện người dùng & Mẫu mã nguồn
 
-Dưới đây là **8 Câu chuyện người dùng (User Story)** (đã gộp phần Xác thực) cùng **mẫu mã Laravel** để bạn có thể chèn trực tiếp vào dự án. File này được định dạng Markdown, phù hợp để sử dụng trong phần Wiki của dự án (GitHub/GitLab/Notion).
 
----
-
-## 🧩 Tóm tắt Câu chuyện người dùng
-
-1. **Xác thực (Đăng ký / Đăng nhập / Đăng xuất)** — Là khách, tôi muốn có thể đăng ký, đăng nhập và đăng xuất để truy cập và quản lý tài khoản của mình một cách an toàn.
-2. **Xem danh sách nội dung** — Là người dùng, tôi muốn xem danh sách các nội dung.
-3. **Xem chi tiết nội dung** — Là người dùng, tôi muốn xem chi tiết một nội dung cụ thể.
-4. **Tạo nội dung mới** — Là người dùng, tôi muốn tạo nội dung mới.
-5. **Chỉnh sửa nội dung** — Là người dùng, tôi muốn chỉnh sửa nội dung đã có.
-6. **Xóa nội dung** — Là người dùng, tôi muốn xóa nội dung.
-7. **Tìm kiếm & Lọc** — Là người dùng, tôi muốn tìm kiếm và lọc nội dung.
-8. **Bảng điều khiển Quản trị (Admin Dashboard)** — Là quản trị viên, tôi muốn xem và quản lý người dùng/dữ liệu.
-
----
-
-## 📦 Thiết lập nhanh (Setup)
+##  Thiết lập nhanh (Setup)
 
 ```bash
 # Cài đặt phụ thuộc
@@ -136,7 +119,8 @@ php artisan serve
 
 ---
 
-## 🔗 Tuyến đường (routes/web.php)
+## User story 6:
+## Tuyến đường (routes/web.php)
 
 ```php
 use App\Http\Controllers\AuthController;
@@ -171,7 +155,8 @@ Route::middleware(['auth','can:admin'])->prefix('admin')->group(function () {
 
 ---
 
-## 👤 Bộ điều khiển xác thực (AuthController)
+## User story 7:
+## Bộ điều khiển xác thực (AuthController)
 
 ```php
 namespace App\Http\Controllers;
@@ -233,7 +218,8 @@ class AuthController extends Controller
 
 ---
 
-## 📝 Bảng Migration (database/migrations/create_items_table.php)
+## User Story 8:
+## Bảng Migration (database/migrations/create_items_table.php)
 
 ```php
 use Illuminate\Database\Migrations\Migration;
@@ -349,7 +335,8 @@ class ItemController extends Controller
 
 ---
 
-## 🔐 Chính sách phân quyền (Policy)
+## User Story 9:
+## Chính sách phân quyền (Policy)
 
 Tạo chính sách đảm bảo người dùng chỉ có thể sửa hoặc xóa nội dung của mình:
 
