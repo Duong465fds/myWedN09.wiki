@@ -123,322 +123,115 @@ php artisan serve
 ## Tuyến đường (routes/web.php)
 
 ```php
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\ItemController;
-use App\Http\Controllers\AdminController;
+use App\Http\Controllers\ProfileController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\EventController;
+use App\Http\Controllers\TaskController;
+use App\Http\Controllers\ListController;
 
-// Xác thực
-Route::get('register', [AuthController::class, 'showRegisterForm'])->name('register');
-Route::post('register', [AuthController::class, 'register']);
-Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');
-Route::post('login', [AuthController::class, 'login']);
-Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('/calendar', [EventController::class, 'index'])->name('calendar.layout');
+    Route::post('/events', [EventController::class, 'store'])->name('events.store');
+    Route::get('/events/{id}', [EventController::class, 'show'])->name('events.show');
+    Route::delete('/events/{id}', [EventController::class, 'destroy'])->name('events.destroy');
 
-// Nội dung công khai
-Route::get('/', [ItemController::class, 'index'])->name('items.index');
-Route::get('/items/{item}', [ItemController::class, 'show'])->name('items.show');
-
-// CRUD (yêu cầu đăng nhập)
-Route::middleware('auth')->group(function () {
-    Route::get('/items/create', [ItemController::class, 'create'])->name('items.create');
-    Route::post('/items', [ItemController::class, 'store'])->name('items.store');
-    Route::get('/items/{item}/edit', [ItemController::class, 'edit'])->name('items.edit');
-    Route::put('/items/{item}', [ItemController::class, 'update'])->name('items.update');
-    Route::delete('/items/{item}', [ItemController::class, 'destroy'])->name('items.destroy');
-});
-
-// Quản trị viên
-Route::middleware(['auth','can:admin'])->prefix('admin')->group(function () {
-    Route::get('/', [AdminController::class, 'index'])->name('admin.dashboard');
-});
+    Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');
+    Route::post('tasks', [TaskController::class, 'store'])->name('tasks.store');
+    Route::post('/task-lists', [ListController::class, 'store'])->name('task-lists.store');
+    Route::resource('tasks', TaskController::class)->except(['show']);
+    Route::resource('task-lists', ListController::class)->only(['store', 'update', 'destroy']);
 ```
 
 ---
 
 ## User story 7:
-## Bộ điều khiển xác thực (AuthController)
+##  Controller
 
 ```php
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
+use App\Models\Event;
 
-class AuthController extends Controller
+class EventController extends Controller
 {
-    public function showRegisterForm() {
-        return view('auth.register');
+    public function index()
+    {
+        $events = Event::where('user_id', auth()->id())->get();
+        return view('calendar.layout', compact('events'));  
     }
 
-    public function register(Request $request) {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users',
-            'password' => 'required|confirmed|min:6',
-        ]);
-
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => Hash::make($data['password']),
-        ]);
-
-        Auth::login($user);
-        return redirect()->route('items.index');
+    public function create()
+    {
+        return view('calendar.layout');
     }
 
-    public function showLoginForm() {
-        return view('auth.login');
-    }
-
-    public function login(Request $request) {
-        $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required',
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => 'required|string',
+            'start_time' => 'required|date',
+            'end_time' => 'nullable|date',
+            'all_day' => 'boolean',
+            'description' => 'nullable|string'
         ]);
 
-        if (Auth::attempt($credentials, $request->filled('remember'))) {
-            $request->session()->regenerate();
-            return redirect()->intended(route('items.index'));
+        $validated['user_id'] = auth()->id();
+
+        $event = Event::create($validated);
+
+        if ($request->wantsJson()) {
+            return response()->json(['message' => 'Sự kiện đã được tạo thành công', 'event' => $event], 201);
         }
 
-        return back()->withErrors(['email' => 'Thông tin đăng nhập không chính xác.']);
+        return redirect()->route('calendar.layout')->with('success', 'Sự kiện đã được tạo thành công.');
     }
 
-    public function logout(Request $request) {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-        return redirect()->route('login');
-    }
-}
-```
 
----
 
-## User Story 8:
-## Bảng Migration (database/migrations/create_items_table.php)
-
-```php
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
-return new class extends Migration {
-    public function up() {
-        Schema::create('items', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            $table->string('title');
-            $table->text('body')->nullable();
-            $table->string('slug')->unique();
-            $table->timestamps();
-        });
+    public function show($id)
+    {
+        $event = Event::findOrFail($id);
+        return response()->json($event);
     }
 
-    public function down() {
-        Schema::dropIfExists('items');
-    }
-};
-```
-
----
-
-## 📦 Mô hình Item (app/Models/Item.php)
-
-```php
-namespace App\Models;
-
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-
-class Item extends Model
-{
-    use HasFactory;
-
-    protected $fillable = ['user_id','title','body','slug'];
-
-    public function user() {
-        return $this->belongsTo(User::class);
-    }
-}
-```
-
----
-
-## 🛠 Bộ điều khiển Item (ItemController)
-
-```php
-namespace App\Http\Controllers;
-
-use App\Models\Item;
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-
-class ItemController extends Controller
-{
-    public function index(Request $request) {
-        $q = $request->query('q');
-        $items = Item::query()
-            ->when($q, fn($query) => $query->where('title', 'like', "%{$q}%"))
-            ->latest()
-            ->paginate(10);
-
-        return view('items.index', compact('items'));
+    public function edit(Event $event)
+    {
+        return view('calendar.layout', compact('event'));
     }
 
-    public function show(Item $item) {
-        return view('items.show', compact('item'));
-    }
-
-    public function create() {
-        return view('items.create');
-    }
-
-    public function store(Request $request) {
-        $data = $request->validate([
-            'title' => 'required|string|max:255',
-            'body' => 'nullable|string',
+    public function update(Request $request, Event $event)
+    {
+        $request->validate([
+            'title' => 'required|string',
+            'start_time' => 'required|date',
+            'end_time' => 'nullable|date',
+            'all_day' => 'boolean',
+            'description' => 'nullable|string'
         ]);
 
-        $data['user_id'] = auth()->id();
-        $data['slug'] = Str::slug($data['title']).'-'.uniqid();
+        $event->update($request->all());
 
-        $item = Item::create($data);
-        return redirect()->route('items.show', $item);
+        return redirect()->route('calendar.layout')->with('success', 'Sự kiện đã được cập nhật.');
     }
 
-    public function edit(Item $item) {
-        $this->authorize('update', $item);
-        return view('items.edit', compact('item'));
-    }
+    public function destroy($id)
+    {
+        $event = Event::findOrFail($id);
+        $event->delete();
 
-    public function update(Request $request, Item $item) {
-        $this->authorize('update', $item);
-        $data = $request->validate([
-            'title' => 'required|string|max:255',
-            'body' => 'nullable|string',
-        ]);
-        $item->update($data);
-        return redirect()->route('items.show', $item);
-    }
+        if (request()->wantsJson()) {
+            return response()->json(['message' => 'Đã xóa sự kiện']);
+        }
 
-    public function destroy(Item $item) {
-        $this->authorize('delete', $item);
-        $item->delete();
-        return redirect()->route('items.index');
+        return redirect()->route('calendar.layout')->with('success', 'Sự kiện đã được xóa.');
     }
 }
 ```
 
 ---
-
-## User Story 9:
-## Chính sách phân quyền (Policy)
-
-Tạo chính sách đảm bảo người dùng chỉ có thể sửa hoặc xóa nội dung của mình:
-
-```bash
-php artisan make:policy ItemPolicy --model=Item
-```
-
-Mẫu chính sách (app/Policies/ItemPolicy.php):
-
-```php
-public function update(User $user, Item $item) {
-    return $user->id === $item->user_id;
-}
-
-public function delete(User $user, Item $item) {
-    return $user->id === $item->user_id;
-}
-```
-
-Đăng ký chính sách trong `AuthServiceProvider`.
-
----
-
-## User Story 10:
-## Giao diện Blade đơn giản
-
-* `resources/views/items/index.blade.php` (hiển thị danh sách và tìm kiếm)
-
-```blade
-@extends('layouts.app')
-@section('content')
-<form method="GET" action="{{ route('items.index') }}">
-  <input name="q" value="{{ request('q') }}" placeholder="Tìm kiếm..." />
-  <button>Tìm</button>
-</form>
-
-@foreach ($items as $item)
-  <article>
-    <h2><a href="{{ route('items.show', $item) }}">{{ $item->title }}</a></h2>
-    <p>{{ Str::limit($item->body, 120) }}</p>
-  </article>
-@endforeach
-
-{{ $items->links() }}
-@endsection
-```
-
-* `resources/views/items/show.blade.php` (xem chi tiết)
-
-```blade
-@extends('layouts.app')
-@section('content')
-<article>
-  <h1>{{ $item->title }}</h1>
-  <p>{{ $item->body }}</p>
-  @can('update', $item)
-    <a href="{{ route('items.edit', $item) }}">Chỉnh sửa</a>
-    <form method="POST" action="{{ route('items.destroy', $item) }}">@csrf @method('DELETE')
-      <button>Xóa</button>
-    </form>
-  @endcan
-</article>
-@endsection
-```
-
-* `resources/views/auth/register.blade.php` & `auth/login.blade.php` — tạo form với các trường `name`, `email`, `password`, `password_confirmation`.
-
----
-
-## User Story 11:
-## Bộ điều khiển Quản trị viên (AdminController)
-
-```php
-namespace App\Http\Controllers;
-use App\Models\User;
-
-class AdminController extends Controller {
-    public function index() {
-        $usersCount = User::count();
-        $itemsCount = \App\Models\Item::count();
-        return view('admin.dashboard', compact('usersCount','itemsCount'));
-    }
-}
-```
-
-Cấu hình quyền truy cập quản trị (`AuthServiceProvider`):
-
-```php
-Gate::define('admin', function ($user) {
-    return $user->is_admin; // thêm cột is_admin vào bảng users
-});
-```
-
----
-
-##  Tiêu chí chấp nhận & Kiểm thử
-
-* Mỗi câu chuyện người dùng nên có **3–5 tiêu chí chấp nhận** (ví dụ: kiểm tra form, chuyển hướng, thông báo lỗi...).
-* Viết ít nhất 1 bài test cho phần Xác thực và 1 bài test cho CRUD Item.
-
----
-
 
 
 
