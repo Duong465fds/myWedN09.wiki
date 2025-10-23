@@ -100,6 +100,359 @@ Những điểm chính đã đề cập:
 
 Kết quả đánh giá: User story đã hoàn thành thành công. Vai trò của PHP trong phát triển web đã được hiểu rõ, bao gồm khả năng tạo trang động, tương tác database và quản lý session.
 
+## User Story 5:
+# Câu chuyện người dùng & Mẫu mã nguồn
+
+Dưới đây là **8 Câu chuyện người dùng (User Story)** (đã gộp phần Xác thực) cùng **mẫu mã Laravel** để bạn có thể chèn trực tiếp vào dự án. File này được định dạng Markdown, phù hợp để sử dụng trong phần Wiki của dự án (GitHub/GitLab/Notion).
+
+---
+
+## 🧩 Tóm tắt Câu chuyện người dùng
+
+1. **Xác thực (Đăng ký / Đăng nhập / Đăng xuất)** — Là khách, tôi muốn có thể đăng ký, đăng nhập và đăng xuất để truy cập và quản lý tài khoản của mình một cách an toàn.
+2. **Xem danh sách nội dung** — Là người dùng, tôi muốn xem danh sách các nội dung.
+3. **Xem chi tiết nội dung** — Là người dùng, tôi muốn xem chi tiết một nội dung cụ thể.
+4. **Tạo nội dung mới** — Là người dùng, tôi muốn tạo nội dung mới.
+5. **Chỉnh sửa nội dung** — Là người dùng, tôi muốn chỉnh sửa nội dung đã có.
+6. **Xóa nội dung** — Là người dùng, tôi muốn xóa nội dung.
+7. **Tìm kiếm & Lọc** — Là người dùng, tôi muốn tìm kiếm và lọc nội dung.
+8. **Bảng điều khiển Quản trị (Admin Dashboard)** — Là quản trị viên, tôi muốn xem và quản lý người dùng/dữ liệu.
+
+---
+
+## 📦 Thiết lập nhanh (Setup)
+
+```bash
+# Cài đặt phụ thuộc
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+# Cấu hình cơ sở dữ liệu trong .env
+php artisan migrate
+npm run build  # hoặc npm run dev khi phát triển
+php artisan serve
+```
+
+---
+
+## 🔗 Tuyến đường (routes/web.php)
+
+```php
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ItemController;
+use App\Http\Controllers\AdminController;
+
+// Xác thực
+Route::get('register', [AuthController::class, 'showRegisterForm'])->name('register');
+Route::post('register', [AuthController::class, 'register']);
+Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');
+Route::post('login', [AuthController::class, 'login']);
+Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+
+// Nội dung công khai
+Route::get('/', [ItemController::class, 'index'])->name('items.index');
+Route::get('/items/{item}', [ItemController::class, 'show'])->name('items.show');
+
+// CRUD (yêu cầu đăng nhập)
+Route::middleware('auth')->group(function () {
+    Route::get('/items/create', [ItemController::class, 'create'])->name('items.create');
+    Route::post('/items', [ItemController::class, 'store'])->name('items.store');
+    Route::get('/items/{item}/edit', [ItemController::class, 'edit'])->name('items.edit');
+    Route::put('/items/{item}', [ItemController::class, 'update'])->name('items.update');
+    Route::delete('/items/{item}', [ItemController::class, 'destroy'])->name('items.destroy');
+});
+
+// Quản trị viên
+Route::middleware(['auth','can:admin'])->prefix('admin')->group(function () {
+    Route::get('/', [AdminController::class, 'index'])->name('admin.dashboard');
+});
+```
+
+---
+
+## 👤 Bộ điều khiển xác thực (AuthController)
+
+```php
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+
+class AuthController extends Controller
+{
+    public function showRegisterForm() {
+        return view('auth.register');
+    }
+
+    public function register(Request $request) {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users',
+            'password' => 'required|confirmed|min:6',
+        ]);
+
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => Hash::make($data['password']),
+        ]);
+
+        Auth::login($user);
+        return redirect()->route('items.index');
+    }
+
+    public function showLoginForm() {
+        return view('auth.login');
+    }
+
+    public function login(Request $request) {
+        $credentials = $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
+        ]);
+
+        if (Auth::attempt($credentials, $request->filled('remember'))) {
+            $request->session()->regenerate();
+            return redirect()->intended(route('items.index'));
+        }
+
+        return back()->withErrors(['email' => 'Thông tin đăng nhập không chính xác.']);
+    }
+
+    public function logout(Request $request) {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        return redirect()->route('login');
+    }
+}
+```
+
+---
+
+## 📝 Bảng Migration (database/migrations/create_items_table.php)
+
+```php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up() {
+        Schema::create('items', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->onDelete('cascade');
+            $table->string('title');
+            $table->text('body')->nullable();
+            $table->string('slug')->unique();
+            $table->timestamps();
+        });
+    }
+
+    public function down() {
+        Schema::dropIfExists('items');
+    }
+};
+```
+
+---
+
+## 📦 Mô hình Item (app/Models/Item.php)
+
+```php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Item extends Model
+{
+    use HasFactory;
+
+    protected $fillable = ['user_id','title','body','slug'];
+
+    public function user() {
+        return $this->belongsTo(User::class);
+    }
+}
+```
+
+---
+
+## 🛠 Bộ điều khiển Item (ItemController)
+
+```php
+namespace App\Http\Controllers;
+
+use App\Models\Item;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class ItemController extends Controller
+{
+    public function index(Request $request) {
+        $q = $request->query('q');
+        $items = Item::query()
+            ->when($q, fn($query) => $query->where('title', 'like', "%{$q}%"))
+            ->latest()
+            ->paginate(10);
+
+        return view('items.index', compact('items'));
+    }
+
+    public function show(Item $item) {
+        return view('items.show', compact('item'));
+    }
+
+    public function create() {
+        return view('items.create');
+    }
+
+    public function store(Request $request) {
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'nullable|string',
+        ]);
+
+        $data['user_id'] = auth()->id();
+        $data['slug'] = Str::slug($data['title']).'-'.uniqid();
+
+        $item = Item::create($data);
+        return redirect()->route('items.show', $item);
+    }
+
+    public function edit(Item $item) {
+        $this->authorize('update', $item);
+        return view('items.edit', compact('item'));
+    }
+
+    public function update(Request $request, Item $item) {
+        $this->authorize('update', $item);
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'body' => 'nullable|string',
+        ]);
+        $item->update($data);
+        return redirect()->route('items.show', $item);
+    }
+
+    public function destroy(Item $item) {
+        $this->authorize('delete', $item);
+        $item->delete();
+        return redirect()->route('items.index');
+    }
+}
+```
+
+---
+
+## 🔐 Chính sách phân quyền (Policy)
+
+Tạo chính sách đảm bảo người dùng chỉ có thể sửa hoặc xóa nội dung của mình:
+
+```bash
+php artisan make:policy ItemPolicy --model=Item
+```
+
+Mẫu chính sách (app/Policies/ItemPolicy.php):
+
+```php
+public function update(User $user, Item $item) {
+    return $user->id === $item->user_id;
+}
+
+public function delete(User $user, Item $item) {
+    return $user->id === $item->user_id;
+}
+```
+
+Đăng ký chính sách trong `AuthServiceProvider`.
+
+---
+
+## 🧾 Giao diện Blade đơn giản
+
+* `resources/views/items/index.blade.php` (hiển thị danh sách và tìm kiếm)
+
+```blade
+@extends('layouts.app')
+@section('content')
+<form method="GET" action="{{ route('items.index') }}">
+  <input name="q" value="{{ request('q') }}" placeholder="Tìm kiếm..." />
+  <button>Tìm</button>
+</form>
+
+@foreach ($items as $item)
+  <article>
+    <h2><a href="{{ route('items.show', $item) }}">{{ $item->title }}</a></h2>
+    <p>{{ Str::limit($item->body, 120) }}</p>
+  </article>
+@endforeach
+
+{{ $items->links() }}
+@endsection
+```
+
+* `resources/views/items/show.blade.php` (xem chi tiết)
+
+```blade
+@extends('layouts.app')
+@section('content')
+<article>
+  <h1>{{ $item->title }}</h1>
+  <p>{{ $item->body }}</p>
+  @can('update', $item)
+    <a href="{{ route('items.edit', $item) }}">Chỉnh sửa</a>
+    <form method="POST" action="{{ route('items.destroy', $item) }}">@csrf @method('DELETE')
+      <button>Xóa</button>
+    </form>
+  @endcan
+</article>
+@endsection
+```
+
+* `resources/views/auth/register.blade.php` & `auth/login.blade.php` — tạo form với các trường `name`, `email`, `password`, `password_confirmation`.
+
+---
+
+## 🧑‍💻 Bộ điều khiển Quản trị viên (AdminController)
+
+```php
+namespace App\Http\Controllers;
+use App\Models\User;
+
+class AdminController extends Controller {
+    public function index() {
+        $usersCount = User::count();
+        $itemsCount = \App\Models\Item::count();
+        return view('admin.dashboard', compact('usersCount','itemsCount'));
+    }
+}
+```
+
+Cấu hình quyền truy cập quản trị (`AuthServiceProvider`):
+
+```php
+Gate::define('admin', function ($user) {
+    return $user->is_admin; // thêm cột is_admin vào bảng users
+});
+```
+
+---
+
+##  Tiêu chí chấp nhận & Kiểm thử
+
+* Mỗi câu chuyện người dùng nên có **3–5 tiêu chí chấp nhận** (ví dụ: kiểm tra form, chuyển hướng, thông báo lỗi...).
+* Viết ít nhất 1 bài test cho phần Xác thực và 1 bài test cho CRUD Item.
+
+---
+
+
+
+
 
 ## User Story 14:
 ## RESTful API là gì?
